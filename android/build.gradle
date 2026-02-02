@@ -18,4 +18,11 @@ buildscript {
     }
 }
 
+allprojects {
+    repositories {
+        google()
+        mavenCentral()   // ✅ REQUIRED
+    }
+}
+
 apply plugin: "com.facebook.react.rootproject"

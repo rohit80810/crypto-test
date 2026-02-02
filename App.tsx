@@ -1,45 +1,43 @@
-/**
- * Sample React Native App
- * https://github.com/facebook/react-native
- *
- * @format
- */
+import React, { useEffect } from "react";
+import { Provider } from "react-redux";
+import { store } from "./src/store";
+import { TickerScreen } from "./src/presentation/screens/TickerScreen";
+import { TickerBatcher } from "./src/domain/services/TickerBatcher";
+import { applyBatch, setInitial } from "./src/application/tickerSlice";
+import { fetchInitialPrices } from "./src/infrastructure/api/cryptoApi";
+import { BinanceSocket } from "./src/infrastructure/api/websocket/BinanceSocket";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 
-import { NewAppScreen } from '@react-native/new-app-screen';
-import { StatusBar, StyleSheet, useColorScheme, View } from 'react-native';
-import {
-  SafeAreaProvider,
-  useSafeAreaInsets,
-} from 'react-native-safe-area-context';
+const STREAMS = ["btcusdt", "ethusdt", "solusdt"];
 
-function App() {
-  const isDarkMode = useColorScheme() === 'dark';
+function Bootstrap() {
+  useEffect(() => {
+    const batcher = new TickerBatcher();
 
-  return (
-    <SafeAreaProvider>
-      <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
-      <AppContent />
-    </SafeAreaProvider>
-  );
+    // batch → redux dispatch
+    batcher.subscribe((data) => {
+      store.dispatch(applyBatch(data));
+    });
+
+    batcher.start(1000);
+
+    const socket = new BinanceSocket(STREAMS, batcher);
+    socket.connect();
+
+    // Axios initial snapshot
+    fetchInitialPrices(STREAMS).then((data) => {
+      store.dispatch(setInitial(data));
+    });
+  }, []);
+
+  return <TickerScreen />;
 }
 
-function AppContent() {
-  const safeAreaInsets = useSafeAreaInsets();
-
+export default function App() {
   return (
-    <View style={styles.container}>
-      <NewAppScreen
-        templateFileName="App.tsx"
-        safeAreaInsets={safeAreaInsets}
-      />
-    </View>
+    <Provider store={store}>
+<SafeAreaProvider>
+        <Bootstrap />
+      </SafeAreaProvider>    </Provider>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-});
-
-export default App;
